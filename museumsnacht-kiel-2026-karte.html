@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Museumsnacht Kiel – Karte</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<style>
+  :root{
+    --navy:#0b2e44;
+    --navy-2:#123a54;
+    --teal:#1c7c8c;
+    --sand:#f4ede1;
+    --sand-2:#e8dcc4;
+    --coral:#e0673e;
+    --ink:#1a1a1a;
+    --line:#d8cdb6;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--sand);
+    color:var(--ink);
+    overscroll-behavior:none;
+  }
+  #app{
+    display:flex; flex-direction:column; height:100dvh; height:100vh;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    background:var(--navy);
+    color:var(--sand);
+    padding:.6rem .8rem;
+    display:flex; flex-direction:column; gap:.5rem;
+    flex:0 0 auto;
+    box-shadow:0 2px 6px rgba(0,0,0,.2);
+    z-index:1000;
+  }
+  header h1{
+    margin:0; font-size:1.05rem; font-weight:700; letter-spacing:.2px;
+    display:flex; align-items:center; gap:.5rem;
+  }
+  header h1 .dot{
+    width:10px; height:10px; border-radius:50%; background:var(--coral);
+    box-shadow:0 0 0 3px rgba(224,103,62,.25);
+  }
+  .row{ display:flex; flex-wrap:wrap; gap:.4rem; align-items:stretch; }
+  select#museumSelect{
+    flex:1 1 160px;
+    min-width:0;
+    padding:.55rem .7rem;
+    border-radius:var(--radius);
+    border:none;
+    font-size:.95rem;
+    background:var(--sand);
+    color:var(--ink);
+    -webkit-appearance:none;
+    appearance:none;
+    background-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230b2e44'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;
+    background-position:right .6rem center;
+    background-size:1.2rem;
+    padding-right:2.2rem;
+  }
+  select#museumSelect:focus{ outline:2px solid var(--coral); }
+  button.iconbtn{
+    border:none; border-radius:var(--radius);
+    background:var(--teal); color:#fff;
+    padding:.55rem .7rem; font-size:.9rem; font-weight:600;
+    cursor:pointer; white-space:nowrap;
+    flex:0 0 auto;
+  }
+  button.iconbtn:active{ transform:translateY(1px); }
+  button.iconbtn.alt{ background:var(--sand-2); color:var(--navy); }
+  button.iconbtn.warn{ background:var(--coral); }
+
+  /* ---------- Map ---------- */
+  #map{ flex:1 1 auto; min-height:0; }
+
+  /* ---------- Bottom sheet: list ---------- */
+  #sheet{
+    background:#fff;
+    border-top:1px solid var(--line);
+    max-height:42vh;
+    overflow-y:auto;
+    flex:0 0 auto;
+    transition:max-height .2s ease;
+  }
+  #sheet.collapsed{ max-height:0; overflow:hidden; }
+  #sheetHandle{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:.5rem .9rem;
+    background:var(--sand-2);
+    font-size:.85rem; font-weight:600; color:var(--navy);
+    cursor:pointer;
+    border-top:1px solid var(--line);
+    flex:0 0 auto;
+  }
+  ul#list{ list-style:none; margin:0; padding:0; }
+  ul#list li{
+    padding:.65rem .9rem;
+    border-bottom:1px solid #eee;
+    display:flex; flex-direction:column; gap:.1rem;
+    cursor:pointer;
+  }
+  ul#list li:active{ background:var(--sand); }
+  ul#list li .name{ font-weight:600; font-size:.92rem; }
+  ul#list li .meta{ font-size:.78rem; color:#666; }
+
+  /* ---------- Popup content ---------- */
+  .leaflet-popup-content-wrapper{ max-height:60vh; }
+  .leaflet-popup-content{ font-size:.87rem; line-height:1.35; margin:.7rem .8rem; max-width:80vw; max-height:56vh; overflow-y:auto; }
+  .leaflet-popup-content h3{ margin:0 0 .3rem; font-size:1rem; color:var(--navy); }
+  .leaflet-popup-content .addr{ color:#444; margin-bottom:.3rem; }
+  .leaflet-popup-content .hours{
+    display:inline-block; background:var(--sand-2); color:var(--navy);
+    padding:.1rem .45rem; border-radius:6px; font-size:.78rem; font-weight:600;
+    margin-bottom:.4rem;
+  }
+  .leaflet-popup-content table.progtable{
+    border-collapse:collapse; width:100%; margin:.35rem 0; font-size:.82rem;
+  }
+  .leaflet-popup-content table.progtable td{
+    padding:.2rem .3rem; vertical-align:top; border-bottom:1px solid #eee;
+  }
+  .leaflet-popup-content table.progtable td.time{
+    white-space:nowrap; font-weight:600; color:var(--teal); padding-right:.5rem;
+  }
+  .leaflet-popup-content table.bustable{
+    border-collapse:collapse; width:100%; margin:.35rem 0; font-size:.78rem;
+  }
+  .leaflet-popup-content table.bustable th{
+    text-align:left; background:var(--sand-2); color:var(--navy); padding:.2rem .35rem;
+  }
+  .leaflet-popup-content table.bustable td{
+    padding:.15rem .35rem; border-bottom:1px solid #eee;
+  }
+  .leaflet-popup-content .busnote{ font-size:.74rem; color:#666; margin-top:.3rem; }
+  .leaflet-popup-content a.link{ color:var(--teal); font-size:.8rem; }
+
+  /* ---------- Locate marker ---------- */
+  .me-dot{
+    width:16px; height:16px; border-radius:50%;
+    background:#1a73e8; border:3px solid #fff;
+    box-shadow:0 0 0 2px rgba(26,115,232,.5);
+  }
+
+  /* ---------- Coordinate helper ---------- */
+  #coordBox{
+    position:absolute; left:.6rem; bottom:.6rem; z-index:1000;
+    background:rgba(11,46,68,.92); color:#fff;
+    padding:.5rem .7rem; border-radius:var(--radius);
+    font-size:.78rem; display:none; max-width:80vw;
+  }
+  #coordBox.show{ display:block; }
+  #coordBox code{ user-select:all; }
+  #coordBox button{
+    margin-top:.3rem; border:none; background:var(--coral); color:#fff;
+    padding:.25rem .5rem; border-radius:6px; font-size:.75rem; cursor:pointer;
+  }
+
+  .leaflet-control-layers{ font-size:.85rem; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <h1><span class="dot"></span> Museumsnacht Kiel</h1>
+    <div class="row">
+      <select id="museumSelect">
+        <option value="" disabled selected>Museum auswählen…</option>
+      </select>
+      <button class="iconbtn" id="locateBtn" title="Meinen Standort zeigen">📍 Ich</button>
+    </div>
+    <div class="row">
+      <button class="iconbtn alt" id="editBtn" title="Koordinaten per Kartenklick ermitteln">🎯 Koordinaten-Helfer</button>
+      <button class="iconbtn alt" id="resetBtn" title="Ganz Kiel anzeigen">🗺️ Übersicht</button>
+    </div>
+  </header>
+
+  <div id="map"></div>
+
+  <div id="coordBox">
+    Angeklickte Position: <code id="coordText">–</code>
+    <br><button id="coordCopy">In Zwischenablage kopieren</button>
+  </div>
+
+  <div id="sheetHandle">
+    <span id="sheetCount">32 Museen</span>
+    <span id="sheetToggle">Liste anzeigen ▾</span>
+  </div>
+  <div id="sheet" class="collapsed">
+    <ul id="list"></ul>
+  </div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+/* ============================================================
+   DATENSTRUKTUR MUSEEN
+   ------------------------------------------------------------
+   program ist jetzt eine Liste von {time, text} statt reiner
+   Textzeilen, damit das Popup eine Zeit|Programmpunkt-Tabelle
+   zeigen kann. "time" ist eine Uhrzeit oder Zeitspanne als
+   Text (z.B. "18:00–20:00" oder "20:30 / 21:30 / 22:30"), "text"
+   der Programmpunkt.
+============================================================ */
+
+const MUSEEN = [
+  { name:"ALTE MU", address:"Lorentzendamm 6-8, 24103 Kiel", lat:54.3237, lon:10.1291,
+    hours:"18:00–00:00 Uhr",
+    program:[
+      { time:"18:00–22:00", text:"Studiutopie – Offene Tür & Tattoos" },
+      { time:"18:00–00:00", text:"Werkstattführungen durch die „WerkStattKonsum“" },
+      { time:"ab 18:00", text:"Jam Session (Siebeneck & Triangel) & Performance „Live aus dem Äther“" },
+      { time:"19:00", text:"Permakulturelle Gartenführung (Treffpunkt Haupteingang)" },
+      { time:"18:00–00:00", text:"Ausstellungen: „Der Turm strömt“, „Mittellose Menschen im dt. Gesundheitssystem“" },
+      { time:"18:00–00:00", text:"Kunstraum B in der ALTEN MU: Ausstellung DISCO//NNECT" },
+      { time:"ab 18:00", text:"Gastronomisches Angebot" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/alte-mu" },
+
+  { name:"Aquarium GEOMAR", address:"Düsternbrooker Weg 20, 24105 Kiel", lat:54.3299, lon:10.1445,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Schauaquarium – Nord-/Ostsee- und Atlantikbecken" },
+      { time:"ganzer Abend", text:"Seehunde im Außengehege" },
+      { time:"reguläre Zeiten", text:"Fütterungen" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/aquarium-geomar" },
+
+  { name:"Atelierhaus im Anscharpark", address:"Heiligendammer Straße 15, 24106 Kiel", lat:54.3453, lon:10.1247,
+    hours:"16:30–00:00 Uhr",
+    program:[
+      { time:"16:30", text:"Eröffnung „Stipendiat*innen-Ausstellung 2026“ (Muthesius-Absolvent*innen)" },
+      { time:"18:00–00:00", text:"Tintenwerkstatt – historische Tinten herstellen & anwenden" },
+      { time:"18:00–00:00", text:"Wanderausstellung „Grünland – Kultivierte Horizonte“" },
+      { time:"18:00–00:00", text:"Tiny Design School: KI-Textildruck & VR-Besuch Schloss Gottorf" },
+      { time:"ganzer Abend", text:"Bar & Innenhof geöffnet" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/atelierhaus-im-anscharpark" },
+
+  { name:"Brunswiker Pavillon", address:"Brunswiker Straße 13, 24103 Kiel", lat:54.327492, lon:10.141701,
+    hours:"18:00–00:00 Uhr",
+    program:[
+      { time:"18:00–00:00", text:"Ausstellung „Schöner Schein“ (BBK Schleswig-Holstein)" },
+      { time:"18:00–00:00", text:"Mitmachaktion für Kinder & Erwachsene mit Farbe, Stift und Pinsel" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/brunswiker-pavillon" },
+
+  { name:"Bunker-D", address:"Schwentinestraße 11, 24149 Kiel", lat:54.3565, lon:10.1685,
+    hours:"ab 19:00 Uhr",
+    program:[
+      { time:"19:00–00:00", text:"Sonderausstellung „ZAHLTAG“ (GEDOK SH) – Geld, Arbeit & Entlohnung im Leben von Frauen" },
+      { time:"ganzer Abend", text:"Bunker-Bar (1. Etage) und Bunker-Café (3. Etage) geöffnet" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/bunker-d" },
+
+  { name:"Campus der HAW Kiel", address:"Sokratesplatz 6, 24149 Kiel", lat:54.3567, lon:10.1690,
+    hours:"ab 19:00 Uhr",
+    program:[
+      { time:"ab 19:00", text:"Ausstellungen & Mitmachangebote der Fachbereiche (u.a. Medien, Informatik/Elektrotechnik)" },
+      { time:"ab 19:00", text:"Hochspannungslabor: Vorträge/Vorführungen" },
+      { time:"ab 19:00", text:"Historische Technik-Sammlung (Morse-/Faxgeräte)" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/campus-der-fachhochschule-kiel" },
+
+  { name:"Computermuseum der HAW Kiel", address:"Eichenbergskamp 8, 24149 Kiel", lat:54.3555, lon:10.1660,
+    hours:"ab 19:00 Uhr",
+    program:[
+      { time:"ab 19:00", text:"Zuse-Ausstellung zur Computergeschichte" },
+      { time:"ab 19:00", text:"Klassische Heimcomputer & Videospiele zum Anfassen" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/computermuseum-der-fachhochschule-kiel" },
+
+  { name:"Flandernbunker / Mahnmal Kilian e.V.", address:"Kiellinie 249, 24106 Kiel", lat:54.3465, lon:10.1480,
+    hours:"17:00–00:00 Uhr",
+    program:[
+      { time:"17:00–00:00", text:"Kunsthalle zu Kiel im Flandernbunker: Videoinstallation „Repeat After Me II“ (Open Group)" },
+      { time:"17:00–00:00", text:"Mitmachaktionen: Friedenslichter bemalen, Postkarten drucken, 1000 Kraniche, „Waffeln zu Waffen“" },
+      { time:"ab 18:00, alle 30 Min.", text:"Kurzführungen durch den Flandernbunker" },
+      { time:"18:15–22:15, alle 60 Min.", text:"Kurze Zeitzeugenberichte" },
+      { time:"17:00–00:00", text:"Zu Gast: Installationen der Muthesius Kunsthochschule" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/flandernbunker" },
+
+  { name:"Freilichtmuseum Molfsee (zu Gast am Schifffahrtsmuseum)", address:"Wall 65, 24103 Kiel", lat:54.3228, lon:10.1436,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"ab 18:00", text:"„Das große Summen“ – Insekten-Matchmaking auf dem Museumsvorplatz" },
+      { time:"ab 18:00", text:"„Rollendes Labor“ zu Pflanzen, Tieren und Menschen" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/freilichtmuseum-molfsee" },
+
+  { name:"Gallery Cubeplus", address:"Knooper Weg 104, 24105 Kiel", lat:54.3305, lon:10.1215,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Ausstellung „Regionale“ – Stipendiat*innen des Landes Schleswig-Holstein 2024/25" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/gallery-cubeplus" },
+
+  { name:"Geologisches und Mineralogisches Museum", address:"Ludewig-Meyn-Straße 10-12, 24118 Kiel", lat:54.3407, lon:10.1180,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Dauerausstellung: Minerale, Gesteine, Meteoriten, Fossilien" },
+      { time:"18:00–24:00", text:"Schwerpunkt Geologie Norddeutschlands & Ostseeraum" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/geologisches-mineralogisches-museum" },
+
+  { name:"Industriemuseum Howaldtsche Metallgießerei", address:"Grenzstraße 1, 24149 Kiel", lat:54.3540, lon:10.1730,
+    hours:"18:00–23:00 Uhr",
+    program:[
+      { time:"18:00–23:00", text:"Tütenlampen basteln" },
+      { time:"18:30–23:00", text:"Dauer-Gussworkshop: Taler aus Reinzinn gießen (7 € Materialkosten, oder kostenloses Taler-Selfie)" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/industriemuseum-howaldtsche-metallgiesserei" },
+
+  { name:"Kieler Hansekogge", address:"Wall 65, 24103 Kiel (Sartorikai, hinter dem Schifffahrtsmuseum)", lat:54.32277, lon:10.14364,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Besichtigung des originalgetreuen Nachbaus (Oberdeck)" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/kieler-hansekogge" },
+
+  { name:"Kieler Ofenmuseum", address:"Eichenbergskamp 14-16, 24149 Kiel", lat:54.3553, lon:10.1655,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"300 Jahre Kachelofenbauer-Geschichte in Schleswig-Holstein" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/kieler-ofenmuseum" },
+
+  { name:"Kulturspeicher – Schleswig-Holsteinische Landesbibliothek", address:"Wall 47/51, 24103 Kiel", lat:54.3220, lon:10.1430,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Neu gestalteter Kulturspeicher mit Café direkt am Wasser" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/kulturspeicher" },
+
+  { name:"Kunsthalle zu Kiel", address:"Düsternbrooker Weg 1, 24105 Kiel", lat:54.3286, lon:10.1436,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Sammlung & Sonderausstellungen der Kunsthalle" },
+      { time:"17:00–00:00", text:"Programmteil im Flandernbunker (Videoinstallation „Repeat After Me II“)" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/kunsthalle-zu-kiel" },
+
+  { name:"Kunstraum B", address:"Wilhelminenstraße 35, 24103 Kiel", lat:54.3275, lon:10.1225,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Ausstellung DIS//CONNECT wird zu DISCO//NNECT" },
+      { time:"18:00–24:00", text:"Miniführungen, Mitmachaktionen, Angebote für Kinder" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/kunstraum-b" },
+
+  { name:"Maritimes Viertel – Kultur am Kanal e.V.", address:"Arkonastraße 1, 24106 Kiel", lat:54.3423, lon:10.1421,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Ausstellung „Heimathafen Kiel“ – Marinekasernement um 1900" },
+      { time:"18:00–24:00", text:"Ausstellung „Kiel einst und jetzt“ (Foto & Modelle)" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/maritimes-viertel-kultur-am-kanal-e-v" },
+
+  { name:"Maschinenmuseum Kiel-Wik", address:"Am Kiel-Kanal 44, 24106 Kiel", lat:54.3480, lon:10.1330,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Über 100 Jahre Maschinenbaugeschichte" },
+      { time:"18:00–24:00", text:"Experimente zu Wechselstrom & drahtloser Energieübertragung" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/maschinenmuseum-kiel-wik" },
+
+  { name:"Mediendom der HAW Kiel", address:"Sokratesplatz 6, 24149 Kiel", lat:54.3568, lon:10.1692,
+    hours:"ab 19:00 Uhr",
+    program:[
+      { time:"ab 19:00", text:"360-Grad-Kino / Planetarium-Vorführungen" },
+      { time:"ab 19:00", text:"Kurze Programmblöcke zu Weltraum-Themen" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/mediendom-der-fachhochschule-kiel" },
+
+  { name:"Medizin- und Pharmaziehistorische Sammlung", address:"Brunswiker Straße 2, 24105 Kiel", lat:54.3265, lon:10.1385,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Aktion „X-Strahlen“ – den menschlichen Körper auf Röntgenbildern erkunden" },
+      { time:"18:00–24:00", text:"Apotheken-Arbeitsräume, Arztpraxis (1890–1960), Sektionsraum" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/medizin-und-pharmaziehistorische-sammlung" },
+
+  { name:"musiculum", address:"Stephan-Heinzel-Straße 9, 24103 Kiel", lat:54.3145, lon:10.1370,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Neu gestalteter Klanggarten zum Entspannen" },
+      { time:"18:00–24:00", text:"Instrument des Jahres „die Stimme“ im Fokus" },
+      { time:"18:00–24:00", text:"Rund 400 Musikinstrumente zum Ausprobieren" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/musiculum" },
+
+  { name:"Muthesius Kunsthochschule", address:"Legienstraße 35, 24103 Kiel", lat:54.327816, lon:10.129070,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Künstlerische Interventionen von Studierenden" },
+      { time:"ganzer Abend", text:"Auch als Gast in vielen anderen Häusern vertreten (Flandernbunker, Atelierhaus u.a.)" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/muthesius-kunsthochschule" },
+
+  { name:"Schifffahrtsmuseum Fischhalle", address:"Wall 65, 24103 Kiel", lat:54.3228, lon:10.1436,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"ab 18:00", text:"Insekten-Quiz für Kinder (mit Freilichtmuseum Molfsee)" },
+      { time:"19:00 / 20:00 / 21:00", text:"Papiertheater „Trutz, blanke Hans“" },
+      { time:"19:30 / 20:30 / 21:30", text:"„Leinen los“ – Kurzreise durch die maritime Stadtgeschichte" },
+      { time:"ab 20:00", text:"Akkordeonmusik auf dem Museumsvorplatz" },
+      { time:"ab 21:00", text:"Streetshow „Leuchtende Meerestiere“" },
+      { time:"22:00", text:"Wagners Salonensemble" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/schifffahrtsmuseum" },
+
+  { name:"SEALEVEL – Meer erleben", address:"Holstenstraße 2-12, 24103 Kiel", lat:54.3245, lon:10.1355,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Meereserlebnisraum in der Fußgängerzone" },
+      { time:"18:00–24:00", text:"Kurzfilme mit dem Filmfestival Cinemare zu maritimer Forschung & Plastikverschmutzung" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/sealevel" },
+
+  { name:"spce | Muthesius", address:"Legienstraße 35, 24103 Kiel", lat:54.3279, lon:10.1288,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"bis 24.10.2026", text:"Ausstellung „was sichtbar wird – all I might see“" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/spce" },
+
+  { name:"Stadtbücherei Kiel", address:"Andreas-Gayk-Straße 31, 24103 Kiel (Neues Rathaus)", lat:54.3220, lon:10.1355,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Motto „Blatt für Blatt ein Erlebnis“ – Programm rund um das Thema Papier" },
+      { time:"18:00–24:00", text:"Workshops, Mitmachaktionen, Ausstellung" },
+      { time:"18:00–24:00", text:"Übermorgen-Projekt: Ideen für die Zukunft der Bücherei" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/stadtbuecherei-kiel" },
+
+  { name:"Stadtgalerie Kiel", address:"Andreas-Gayk-Straße 31, 24103 Kiel (Neues Rathaus)", lat:54.3221, lon:10.1358,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Internationale Kunst aus dem Ostseeraum & regionale Gegenwartskunst" },
+      { time:"18:00–24:00", text:"Übermorgen-Projekt im Innenhof" },
+      { time:"ab 23:00", text:"DJ Benno Zucker – musikalischer Ausklang der Museumsnacht" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/stadtgalerie-kiel" },
+
+  { name:"Stadtmuseum Warleberger Hof", address:"Dänische Straße 19, 24103 Kiel", lat:54.3230, lon:10.1352,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00", text:"„Adelsgeflüster“ – Erzählung im Gewölbekeller" },
+      { time:"19:00–21:00", text:"„Magische Seitenwächter“ – Lesezeichen-Workshop für Kinder" },
+      { time:"19:30–22:30", text:"Museales Fotoshooting „Rein in den Rahmen“" },
+      { time:"20:30 / 21:30 / 22:30", text:"Nachtführung durch die Sammlung" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/stadtmuseum-warleberger-hof" },
+
+  { name:"Sternwarte der HAW Kiel", address:"Sokratesplatz 6, 24149 Kiel", lat:54.3570, lon:10.1695,
+    hours:"ab 19:00 Uhr",
+    program:[
+      { time:"ab 19:00", text:"Blick durchs Fernrohr auf Mond, Saturnringe & mehr (witterungsabhängig)" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/sternwarte" },
+
+  { name:"Welcome Center Kieler Förde", address:"Stresemannplatz 1-3, 24103 Kiel", lat:54.3235, lon:10.1465,
+    hours:"18:00–24:00 Uhr",
+    program:[
+      { time:"18:00–24:00", text:"Digitaler Erlebnis- und Infoort für Kiel.Sailing.City" },
+      { time:"18:00–24:00", text:"Gastronomie vor Ort" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/welcome-center" },
+
+  { name:"Zoologisches Museum Kiel", address:"Hegewischstraße 3, 24105 Kiel", lat:54.3238, lon:10.1355,
+    hours:"ab 19:00 Uhr",
+    program:[
+      { time:"ab 19:00", text:"Tiefsee-Ausstellung, Wale aus Schleswig-Holstein" },
+      { time:"ab 19:00", text:"Malaktionen, mikroskopische Untersuchungen, Filmvorführungen für Kinder" }
+    ],
+    detailUrl:"https://www.museumsnacht-kiel.de/museum/zoologisches-museum-kiel" }
+];
+
+/* ============================================================
+   MUSEUMSEXPRESS (Bus) & FÄHREN
+   ------------------------------------------------------------
+   Exakter Fahrplan "Fahrplan MuseumsExpress, Freitag 28.08.2026"
+   (KVG), vollständig übernommen. timesOut = Richtung Maschinen-
+   museum (ab Hauptbahnhof), timesBack = Richtung Hauptbahnhof
+   (ab Maschinenmuseum). Reihenfolge der Haltestellen entspricht
+   der Fahrtrichtung.
+============================================================ */
+
+const BUS_STOPS = [
+  { name:"Hauptbahnhof", lat:54.3148, lon:10.1349,
+    timesOut:["17:20","17:50","18:20","18:50","19:20","19:50","20:20","20:50","21:20","21:50","22:20","22:50","23:20","23:50"],
+    timesBack:["18:15","18:45","19:15","19:45","20:15","20:45","21:15","21:45","22:15","22:45","23:15","23:45","00:00","00:30"] },
+  { name:"Andreas-Gayk-Straße", lat:54.3220, lon:10.1358,
+    timesOut:["17:22","17:52","18:22","18:52","19:22","19:52","20:22","20:52","21:22","21:52","22:22","22:52","23:22","23:52"],
+    timesBack:["18:13","18:43","19:13","19:43","20:13","20:43","21:13","21:43","22:13","22:43","23:13","23:43","23:58","00:28"] },
+  { name:"Bootshafen", lat:54.3232, lon:10.1390,
+    timesOut:["17:24","17:54","18:24","18:54","19:24","19:54","20:24","20:54","21:24","21:54","22:24","22:54","23:24","23:54"],
+    timesBack:["18:11","18:41","19:11","19:41","20:11","20:41","21:11","21:41","22:11","22:41","23:11","23:41","23:56","00:26"] },
+  { name:"Seegarten/Ostseekai", lat:54.3247, lon:10.1428,
+    timesOut:["17:26","17:56","18:26","18:56","19:26","19:56","20:26","20:56","21:26","21:56","22:26","22:56","23:26","23:56"],
+    timesBack:["18:09","18:39","19:09","19:39","20:09","20:39","21:09","21:39","22:09","22:39","23:09","23:39","23:54","00:24"] },
+  { name:"Kunsthalle", lat:54.3286, lon:10.1436,
+    timesOut:["17:27","17:57","18:27","18:57","19:27","19:57","20:27","20:57","21:27","21:57","22:27","22:57","23:27","23:57"],
+    timesBack:["18:08","18:38","19:08","19:38","20:08","20:38","21:08","21:38","22:08","22:38","23:08","23:38","23:53","00:23"] },
+  { name:"Schwanenweg", lat:54.3300, lon:10.1412,
+    timesOut:["17:28","17:58","18:28","18:58","19:28","19:58","20:28","20:58","21:28","21:58","22:28","22:58","23:28","23:58"],
+    timesBack:["18:07","18:37","19:07","19:37","20:07","20:37","21:07","21:37","22:07","22:37","23:07","23:37","23:52","00:22"] },
+  { name:"Landtag", lat:54.3262, lon:10.1298,
+    timesOut:["17:30","18:00","18:30","19:00","19:30","20:00","20:30","21:00","21:30","22:00","22:30","23:00","23:30","00:00"],
+    timesBack:["18:05","18:35","19:05","19:35","20:05","20:35","21:05","21:35","22:05","22:35","23:05","23:35","23:50","00:20"] },
+  { name:"Flandernbunker", lat:54.3465, lon:10.1480,
+    timesOut:["17:35","18:05","18:35","19:05","19:35","20:05","20:35","21:05","21:35","22:05","22:35","23:05","23:35","00:05"],
+    timesBack:["18:00","18:30","19:00","19:30","20:00","20:30","21:00","21:30","22:00","22:30","23:00","23:30","23:45","00:15"] },
+  { name:"Adalbertstraße", lat:54.3510, lon:10.1500,
+    timesOut:["17:36","18:06","18:36","19:06","19:36","20:06","20:36","21:06","21:36","22:06","22:36","23:06","23:36","00:06"],
+    timesBack:["17:59","18:29","18:59","19:29","19:59","20:29","20:59","21:29","21:59","22:29","22:59","23:29","23:44","00:14"] },
+  { name:"Maschinenmuseum", lat:54.3480, lon:10.1330,
+    timesOut:["17:39","18:09","18:39","19:09","19:39","20:09","20:39","21:09","21:39","22:09","22:39","23:09","23:39","00:09"],
+    timesBack:["17:56","18:26","18:56","19:26","19:56","20:26","20:56","21:26","21:56","22:26","22:56","23:26","23:41","00:11"] }
+];
+
+// Fähren & Segler – exakte, bestätigte Zeiten für den 28.08.2026
+const SHIP_POINTS = [
+  { name:"Seegartenbrücke", lat:54.3247, lon:10.1444,
+    lines:[
+      { label:"Fördedampfer (SFK) Richtung Dietrichsdorf", times:"ab 18:00 Uhr, alle 30 Min., letzte Fahrt 24:00 Uhr" },
+      { label:"Traditionssegler „Seestern“ Richtung Dietrichsdorf", times:"18:00–24:00 Uhr (max. 10 Gäste pro Fahrt)" }
+    ] },
+  { name:"Anleger Dietrichsdorf", lat:54.3550, lon:10.1690,
+    lines:[
+      { label:"Fördedampfer (SFK) Richtung Seegartenbrücke", times:"ab 18:00 Uhr, alle 30 Min., letzte Fahrt 24:00 Uhr" },
+      { label:"Traditionssegler „Seestern“ Richtung Seegartenbrücke", times:"18:00–24:00 Uhr (max. 10 Gäste pro Fahrt)" },
+      { label:"Schwentinefähre F2 Richtung Reventloubrücke", times:"18:03, 18:33, 19:03, 19:48, 20:18, 20:48, 21:18, 21:48 Uhr" }
+    ] },
+  { name:"Anleger Reventloubrücke", lat:54.3195, lon:10.1495,
+    lines:[
+      { label:"Schwentinefähre F2 Richtung Dietrichsdorf/Wellingdorf", times:"17:53, 18:23, 18:53, 19:38, 20:08, 20:38, 21:08, 21:38 Uhr" }
+    ] }
+];
+
+/* ============================================================
+   KARTE
+============================================================ */
+const KIEL_CENTER = [54.3300, 10.1400];
+const map = L.map('map', { zoomControl:true, tap:true }).setView(KIEL_CENTER, 13);
+
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'
+}).addTo(map);
+
+const ortho = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {
+    maxZoom: 19,
+    attribution: 'Luftbild: Esri, Maxar, Earthstar Geographics'
+  }
+);
+
+/* ---- Marker anlegen ---- */
+const markerIcon = L.divIcon({
+  className:'',
+  html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#e0673e;' +
+       'transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);"></div>',
+  iconSize:[26,26], iconAnchor:[13,26], popupAnchor:[0,-24]
+});
+
+const markers = [];
+const layerGroup = L.layerGroup().addTo(map);
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+MUSEEN.forEach((m, idx) => {
+  m._id = idx;
+  const progRows = (m.program || []).map(p =>
+    `<tr><td class="time">${escapeHtml(p.time)}</td><td>${escapeHtml(p.text)}</td></tr>`
+  ).join('');
+  const programHtml = progRows
+    ? `<table class="progtable"><tbody>${progRows}</tbody></table>`
+    : '';
+  const hoursHtml = m.hours ? `<span class="hours">${escapeHtml(m.hours)}</span><br>` : '';
+  const addrHtml = m.address ? `<div class="addr">${escapeHtml(m.address)}</div>` : '';
+  const linkHtml = m.detailUrl
+    ? `<br><a class="link" href="${m.detailUrl}" target="_blank" rel="noopener">Programmdetails auf museumsnacht-kiel.de →</a>`
+    : '';
+
+  const popupHtml = `<h3>${escapeHtml(m.name)}</h3>${addrHtml}${hoursHtml}${programHtml}${linkHtml}`;
+
+  const marker = L.marker([m.lat, m.lon], { icon: markerIcon }).bindPopup(popupHtml, { maxWidth: 320 });
+  marker.museumRef = m;
+  marker.addTo(layerGroup);
+  markers.push(marker);
+});
+
+/* ---- Museumsexpress-Layer (Bus) ---- */
+const busLayer = L.layerGroup();
+
+const busRouteLatLngs = BUS_STOPS.map(s => [s.lat, s.lon]);
+L.polyline(busRouteLatLngs, {
+  color:'#1c7c8c', weight:4, opacity:.8, dashArray:'2,10'
+}).addTo(busLayer);
+
+BUS_STOPS.forEach(stop => {
+  const rows = [];
+  const maxLen = Math.max(stop.timesOut.length, stop.timesBack.length);
+  for (let i = 0; i < maxLen; i++){
+    rows.push(`<tr><td>${stop.timesOut[i] || ''}</td><td>${stop.timesBack[i] || ''}</td></tr>`);
+  }
+  const html = `<h3>🚌 ${escapeHtml(stop.name)}</h3>` +
+    `<div class="addr">Museumsexpress-Haltestelle</div>` +
+    `<table class="bustable"><thead><tr><th>→ Maschinenmuseum</th><th>→ Hauptbahnhof</th></tr></thead>` +
+    `<tbody>${rows.join('')}</tbody></table>` +
+    `<div class="busnote">Fahrplan MuseumsExpress, Freitag 28.08.2026 (KVG).</div>` +
+    `<a class="link" href="https://www.museumsnacht-kiel.de/mobilitaet" target="_blank" rel="noopener">Offizielle Mobilitätsseite →</a>`;
+  L.circleMarker([stop.lat, stop.lon], {
+    radius:7, color:'#123a54', weight:2, fillColor:'#1c7c8c', fillOpacity:.9
+  }).bindPopup(html, { maxWidth: 300 }).addTo(busLayer);
+});
+
+/* ---- Fähren & Segler-Layer ---- */
+const shipLayer = L.layerGroup();
+
+L.polyline([[54.3247,10.1444],[54.3550,10.1690]], {
+  color:'#0b2e44', weight:3, opacity:.7, dashArray:'1,8'
+}).addTo(shipLayer);
+L.polyline([[54.3195,10.1495],[54.3550,10.1690]], {
+  color:'#0b2e44', weight:3, opacity:.7, dashArray:'1,8'
+}).addTo(shipLayer);
+
+SHIP_POINTS.forEach(p => {
+  const rows = p.lines.map(l =>
+    `<tr><td>${escapeHtml(l.label)}</td></tr><tr><td style="color:#444;">${escapeHtml(l.times)}</td></tr>`
+  ).join('');
+  const html = `<h3>⛴️ ${escapeHtml(p.name)}</h3>` +
+    `<table class="progtable"><tbody>${rows}</tbody></table>` +
+    `<div class="busnote">Bestätigter Fahrplan für den 28.08.2026.</div>`;
+  L.marker([p.lat, p.lon], {
+    icon: L.divIcon({
+      className:'', html:'<div style="width:22px;height:22px;border-radius:50%;background:#0b2e44;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:12px;">⛴</div>',
+      iconSize:[22,22], iconAnchor:[11,11], popupAnchor:[0,-10]
+    })
+  }).bindPopup(html, { maxWidth: 300 }).addTo(shipLayer);
+});
+
+L.control.layers(
+  { "Karte (OSM)": osm, "Luftbild (Esri)": ortho },
+  { "🚌 Museumsexpress": busLayer, "⛴️ Fähren & Segler": shipLayer },
+  { collapsed:false, position:'topright' }
+).addTo(map);
+
+/* ============================================================
+   SELECT-DROPDOWN (ersetzt Suchfeld)
+============================================================ */
+const selectEl = document.getElementById('museumSelect');
+const sortedForSelect = [...MUSEEN].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+sortedForSelect.forEach(m => {
+  const opt = document.createElement('option');
+  opt.value = m._id;
+  opt.textContent = m.name;
+  selectEl.appendChild(opt);
+});
+
+selectEl.addEventListener('change', () => {
+  const id = Number(selectEl.value);
+  const m = MUSEEN[id];
+  if (!m) return;
+  map.flyTo([m.lat, m.lon], 16, { duration: .6 });
+  const found = markers.find(mk => mk.museumRef === m);
+  if (found) setTimeout(() => found.openPopup(), 300);
+});
+
+/* ============================================================
+   LISTE (unten, zum Browsen)
+============================================================ */
+const listEl = document.getElementById('list');
+const sheetCount = document.getElementById('sheetCount');
+
+function renderList(){
+  listEl.innerHTML = '';
+  [...MUSEEN].sort((a, b) => a.name.localeCompare(b.name, 'de')).forEach(m => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="name">${escapeHtml(m.name)}</span>` +
+      `<span class="meta">${escapeHtml(m.address || '')}</span>`;
+    li.addEventListener('click', () => {
+      map.flyTo([m.lat, m.lon], 16, { duration: .6 });
+      const found = markers.find(mk => mk.museumRef === m);
+      if (found) setTimeout(() => found.openPopup(), 300);
+      collapseSheet();
+      selectEl.value = m._id;
+    });
+    listEl.appendChild(li);
+  });
+  sheetCount.textContent = `${MUSEEN.length} Museen`;
+}
+renderList();
+
+/* ---- Bottom Sheet auf/zu ---- */
+const sheet = document.getElementById('sheet');
+const sheetHandle = document.getElementById('sheetHandle');
+const sheetToggle = document.getElementById('sheetToggle');
+function expandSheet(){ sheet.classList.remove('collapsed'); sheetToggle.textContent = 'Liste verbergen ▴'; }
+function collapseSheet(){ sheet.classList.add('collapsed'); sheetToggle.textContent = 'Liste anzeigen ▾'; }
+sheetHandle.addEventListener('click', () => {
+  sheet.classList.contains('collapsed') ? expandSheet() : collapseSheet();
+});
+
+/* ============================================================
+   STANDORT ("Ich"-Button)
+============================================================ */
+let meMarker = null;
+document.getElementById('locateBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    alert('Dieser Browser unterstützt keine Standortbestimmung.');
+    return;
+  }
+
+  // Geolocation funktioniert nur in einem "sicheren Kontext" (https:// oder
+  // localhost). Bei einer lokal geöffneten Datei (file://) blockieren Chrome,
+  // Safari & Co. die Abfrage grundsätzlich – meist ohne Berechtigungsdialog,
+  // stattdessen kommt direkt ein "Zugriff verweigert"-Fehler zurück, obwohl es
+  // kein echtes Berechtigungsproblem ist. window.isSecureContext ist dabei
+  // nicht in jedem Browser zuverlässig false, daher zusätzlich das Protokoll
+  // direkt prüfen.
+  if (location.protocol === 'file:' || window.isSecureContext === false) {
+    alert(
+      'Standortbestimmung funktioniert bei einer lokal geöffneten Datei (file://) ' +
+      'in so gut wie allen Browsern nicht – das ist eine Sicherheitseinschränkung ' +
+      'des Browsers, kein Berechtigungsproblem auf dem Handy. Die Meldung ' +
+      '"Zugriff verweigert" kommt deshalb, auch ohne dass du je gefragt wurdest.\n\n' +
+      'Abhilfe: die Datei über eine https-Adresse aufrufen, z.B. per kostenlosem ' +
+      'Hosting (GitHub Pages, Netlify Drop o.ä.). Über einfaches http:// im WLAN ' +
+      'reicht es meist ebenfalls nicht, da Chrome/Safari das auf dem Handy ' +
+      'weiterhin blocken.'
+    );
+    return;
+  }
+
+  document.getElementById('locateBtn').textContent = '📍 Suche…';
+
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById('locateBtn').textContent = '📍 Ich';
+    const ll = [pos.coords.latitude, pos.coords.longitude];
+    if (meMarker) { meMarker.setLatLng(ll); }
+    else {
+      meMarker = L.marker(ll, {
+        icon: L.divIcon({ className:'', html:'<div class="me-dot"></div>', iconSize:[16,16], iconAnchor:[8,8] })
+      }).addTo(map);
+    }
+    map.flyTo(ll, 16, { duration:.6 });
+  }, err => {
+    document.getElementById('locateBtn').textContent = '📍 Ich';
+    const reasons = {
+      1: 'Zugriff auf den Standort wurde verweigert. Falls die Seite über file:// geöffnet ist, liegt das an der Browser-Sicherheitsrichtlinie (siehe Hinweis oben) – ansonsten bitte in den Browser- bzw. App-Einstellungen die Standortfreigabe erlauben.',
+      2: 'Standort konnte nicht ermittelt werden (kein GPS-/Netzwerksignal).',
+      3: 'Zeitüberschreitung bei der Standortermittlung – bitte erneut versuchen.'
+    };
+    alert('Standort konnte nicht ermittelt werden: ' + (reasons[err.code] || err.message));
+  }, { enableHighAccuracy:true, timeout:8000 });
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  map.flyTo(KIEL_CENTER, 13, { duration:.5 });
+});
+
+/* ============================================================
+   KOORDINATEN-HELFER (zum Nachjustieren einzelner Positionen)
+============================================================ */
+let editMode = false;
+const editBtn = document.getElementById('editBtn');
+const coordBox = document.getElementById('coordBox');
+const coordText = document.getElementById('coordText');
+let helperMarker = null;
+
+editBtn.addEventListener('click', () => {
+  editMode = !editMode;
+  editBtn.classList.toggle('warn', editMode);
+  editBtn.textContent = editMode ? '🎯 Helfer aktiv – Karte antippen' : '🎯 Koordinaten-Helfer';
+  coordBox.classList.toggle('show', editMode);
+});
+
+map.on('click', e => {
+  if (!editMode) return;
+  const { lat, lng } = e.latlng;
+  const txt = `lat: ${lat.toFixed(5)}, lon: ${lng.toFixed(5)}`;
+  coordText.textContent = txt;
+  coordBox.dataset.raw = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  if (helperMarker) helperMarker.setLatLng(e.latlng);
+  else helperMarker = L.marker(e.latlng, { opacity:.8 }).addTo(map);
+});
+
+document.getElementById('coordCopy').addEventListener('click', () => {
+  const raw = coordBox.dataset.raw || '';
+  if (!raw) return;
+  navigator.clipboard?.writeText(raw).then(() => {
+    document.getElementById('coordCopy').textContent = 'Kopiert ✓';
+    setTimeout(() => { document.getElementById('coordCopy').textContent = 'In Zwischenablage kopieren'; }, 1200);
+  }).catch(() => {
+    prompt('Manuell kopieren:', raw);
+  });
+});
+</script>
+</body>
+</html>
